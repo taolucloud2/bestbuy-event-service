@@ -3,6 +3,14 @@ import express from "express";
 import cors from "cors";
 import { detectDevice } from "./device";
 import { sendEvent } from "./eventHub";
+import {
+  AlertRow,
+  CustomerRow,
+  ProductRow,
+  readRows,
+  SummaryRow,
+} from "./blob";
+import { buildReport } from "./analytics";
 
 const EVENT_TYPES = ["page_view", "product_view", "add_to_cart", "checkout"];
 
@@ -70,6 +78,25 @@ app.post("/api/events", async (req, res) => {
   } catch (err) {
     console.error("Failed to send event to Event Hubs:", err);
     res.status(503).json({ error: "Event pipeline unavailable" });
+  }
+});
+
+// ---------- Traffic report for store-admin (reads Stream Analytics output) ----------
+app.get("/api/analytics/traffic", async (req, res) => {
+  const minutes = Math.min(Math.max(Number(req.query.minutes) || 60, 1), 1440);
+  const since = new Date(Date.now() - minutes * 60_000);
+
+  try {
+    const [summary, alerts, products, customers] = await Promise.all([
+      readRows<SummaryRow>("traffic-summary", since),
+      readRows<AlertRow>("traffic-alerts", since),
+      readRows<ProductRow>("product-stats", since),
+      readRows<CustomerRow>("customer-activity", since),
+    ]);
+    res.json(buildReport(since, { summary, alerts, products, customers }));
+  } catch (err) {
+    console.error("Failed to read analytics:", err);
+    res.status(503).json({ error: "Analytics data is unavailable" });
   }
 });
 
