@@ -31,7 +31,7 @@ interface ProductStat {
   productName: string;
   views: number;
   addToCart: number;
-  addToCartRate: number;
+  addToCartRate: number | null;
 }
 
 // ASA timestamps have 7 fractional digits; keep 3 for JS Date
@@ -117,7 +117,7 @@ function buildProducts(rows: ProductRow[]): ProductStat[] {
     product.addToCartRate =
       product.views > 0
         ? Math.round((product.addToCart / product.views) * 100)
-        : 0;
+        : null;
   }
 
   return [...products.values()].sort(
